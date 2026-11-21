@@ -17,4 +17,4 @@ Pilot for automated English content + Amazon Associates affiliate income.
 ## TODO (human)
 - [ ] Sign up: https://affiliate-program.amazon.com → get your tag
 - [ ] Replace placeholder tag in `site.json`
-- [ ] Create GitHub repo `deskpicked`, push, enable GitHub Pages
+- [x] Create GitHub repo, push, enable GitHub Pages (done: gh-pages branch)
