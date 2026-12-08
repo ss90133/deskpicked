@@ -60,6 +60,29 @@ static void spk_hex(const uint8_t*h20,int kind,char*out){
   if(!kind){ out[p++]='8'; out[p++]='8'; out[p++]='a'; out[p++]='c'; }
   out[p]=0;
 }
+
+/* BIP173 bech32（只实现 P2WPKH：hrp="bc"，witver 0 + 20 字节 program）R60 加 */
+static const char BECH[]="qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+static const uint32_t POLY[5]={0x3b6a57b2u,0x26508e6du,0x1ea119fau,0x3d4233ddu,0x2a1462b3u};
+static uint32_t polymod(const uint8_t*v,int n){ uint32_t chk=1;
+  for(int i=0;i<n;i++){ uint32_t top=chk>>25; chk=((chk&0x1ffffffu)<<5)^v[i];
+    for(int j=0;j<5;j++) if((top>>j)&1) chk^=POLY[j]; } return chk; }
+static void bech32_p2wpkh(const uint8_t h20[20], char*out){
+  uint8_t data[40]; int dn=0; data[dn++]=0;   /* 1 + 32 = 33 ⇒ 数组必须 >= 33（原 32 会越界） */
+  uint32_t acc=0; int bits=0;
+  for(int i=0;i<20;i++){ acc=(acc<<8)|h20[i]; bits+=8; while(bits>=5){ bits-=5; data[dn++]=(uint8_t)((acc>>bits)&31); } }
+  if(bits>0) data[dn++]=(uint8_t)((acc<<(5-bits))&31);
+  uint8_t v[64]; int vn=0;   /* bug #149：hrp_expand = 高5位... + 0 + 低5位...，低半部不能丢 */
+  v[vn++]='b'>>5; v[vn++]='c'>>5; v[vn++]=0; v[vn++]='b'&31; v[vn++]='c'&31;
+  for(int i=0;i<dn;i++) v[vn++]=data[i];
+  for(int i=0;i<6;i++) v[vn++]=0;   /* bug #148：bech32 校验码要对 data+6 个 0 求多项式，少补 0 就全错 */
+  uint32_t pm=polymod(v,vn)^1u;
+  int k=0; out[k++]='b'; out[k++]='c'; out[k++]='1';
+  for(int i=0;i<dn;i++) out[k++]=BECH[data[i]];
+  for(int i=0;i<6;i++) out[k++]=BECH[(pm>>(5*(5-i)))&31];
+  out[k]=0;
+}
+
 int main(int argc,char**argv){
   if(argc>1 && !strcmp(argv[1],"test")){
     uint64_t one[4]={1,0,0,0}, two[4]={2,0,0,0}; uint8_t xy[64], pb[33], h[20]; char a[43];
@@ -75,11 +98,21 @@ int main(int argc,char**argv){
     uint8_t buf[21]; buf[0]=0x41; memcpy(buf+1,h,20); uint8_t dd[64]; sha2d(buf,21,dd);
     uint8_t pay[25]; memcpy(pay,buf,21); memcpy(pay+21,dd,4); char t[40]; b58(pay,25,t);
     printf("priv=1  tron=T%s  %s\n",t,!strcmp(t,"TqLn4jBdGNXZXwqZCZxPpVvShQQtWmo321")?"PASS(对照 R47)":"(核对)");
+    { uint64_t one2[4]={1,0,0,0}; uint8_t xy2[64],pb2[33]; mul256_un(one2,xy2,pb2);
+      uint8_t pu[65]; pu[0]=0x04; memcpy(pu+1,xy2,64); uint8_t h2[20]; hash160(pu,65,h2);
+      uint8_t buf[21]; buf[0]=0; memcpy(buf+1,h2,20); uint8_t dd[64]; sha2d(buf,21,dd);
+      uint8_t pay[25]; memcpy(pay,buf,21); memcpy(pay+21,dd,4); char tu[40]; b58(pay,25,tu);
+      printf("priv=1  b58u=%s  %s\n",tu,!strcmp(tu,"1EHNa6Q4Jz2uvNExL497mE43ikXhwF6kZm")?"PASS":"FAIL(对照已知非压缩地址)"); }
+    { uint8_t h1[20]; uint64_t one3[4]={1,0,0,0}; uint8_t xy3[64],pb3[33],b3[46];
+      mul256_un(one3,xy3,pb3); hash160(pb3,33,h1); bech32_p2wpkh(h1,b3);
+      printf("priv=1  bech32=%s  %s\n",b3,!strcmp(b3,"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4")?"PASS(BIP173 对照)":"FAIL(bech32 对照)"); }
     return 0;
   }
-  if(argc<4){ fprintf(stderr,"用法: %s test | %s eth|btc SHARD NSHARD  (stdin=口令)\n",argv[0],argv[0]); return 2; }
+  if(argc<4){ fprintf(stderr,"用法: %s test | %s eth|btc|b58u SHARD NSHARD  (stdin=口令)\n",argv[0],argv[0]); return 2; }
   int shard=atoi(argv[2]), nsh=atoi(argv[3]);
   int mode_eth = !strcmp(argv[1],"eth");
+  int mode_u58 = !strcmp(argv[1],"b58u");   /* R60：非压缩公钥 P2PKH base58（老 brainwallet 常用） */
+  int mode_b58b= !strcmp(argv[1],"b58b");   /* R60：一次遍历同时吐 压缩/非压缩 两个 base58 地址（runner 上省一半 ECDSA） */
   static char line[1024]; long long lineno=0,n=0; time_t t0=time(NULL);
   while(fgets(line,sizeof(line),stdin)){ lineno++;
     int L=strlen(line); while(L&&(line[L-1]=='\n'||line[L-1]=='\r')) line[--L]=0;
@@ -91,6 +124,24 @@ int main(int argc,char**argv){
     if(!(s[0]|s[1]|s[2]|s[3])) continue;
     uint8_t xy[64], pb[33]; mul256_un(s,xy,pb);
     if(mode_eth){ char a[43]; eth_addr(xy,a); printf("%s\t%s\n",line,a); }
+    else if(mode_u58||mode_b58b){
+           uint8_t pu[65]; pu[0]=0x04; memcpy(pu+1,xy,64);
+           uint8_t hc[20],hu[20]; hash160(pb,33,hc); hash160(pu,65,hu);
+           char tc[40],tu2[40];
+           { uint8_t buf[21]; buf[0]=0; memcpy(buf+1,hc,20); uint8_t dd[64]; sha2d(buf,21,dd);
+             uint8_t pay[25]; memcpy(pay,buf,21); memcpy(pay+21,dd,4); b58(pay,25,tc); }
+           { uint8_t buf[21]; buf[0]=0; memcpy(buf+1,hu,20); uint8_t dd[64]; sha2d(buf,21,dd);
+             uint8_t pay[25]; memcpy(pay,buf,21); memcpy(pay+21,dd,4); b58(pay,25,tu2); }
+           if(mode_b58b){ char b3[46]; bech32_p2wpkh(hc,b3);
+             printf("%s\t%s\t%s\t%s\n",line,tc,tu2,b3); }
+           else printf("%s\t%s\n",line,tu2);
+    }
+    else if(0){ uint8_t pu[65]; pu[0]=0x04; memcpy(pu+1,xy,64);
+           uint8_t h2[20]; hash160(pu,65,h2);
+           uint8_t buf[21]; buf[0]=0; memcpy(buf+1,h2,20);
+           uint8_t dd[64]; sha2d(buf,21,dd);
+           uint8_t pay[25]; memcpy(pay,buf,21); memcpy(pay+21,dd,4);
+           char t4[40]; b58(pay,25,t4); printf("%s\t%s\n",line,t4); }
     else { uint8_t h[20]; hash160(pb,33,h); char s1[64],s2[64]; spk_hex(h,0,s1); spk_hex(h,1,s2);
            printf("%s\t%s\t%s\n",line,s1,s2); }
     n++;

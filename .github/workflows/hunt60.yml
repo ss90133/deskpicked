@@ -1,0 +1,54 @@
+name: hunt60-btc-word-3addr
+# R60/R61：13,071,086 条单词口令 × 三种地址（P2PKH压缩 / P2PKH非压缩 / P2WPKH-bech32）反向查链
+#   每 job = 1/20 分片 = 653,554 词 → 1,960,662 地址 → 19,607 个请求（blockchain.info 每请求 100 个地址）
+#   公共仓库 Actions 分钟不计费，真约束是并发（实测 ~17）；hits 实时打日志（bug #137 教训）
+on:
+  push:
+    branches: [agent/hunt60]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hunt60-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dumper
+        run: |
+          gcc -O2 -march=native -o dump57 c57/dump57.c /usr/lib/x86_64-linux-gnu/libcrypto.so.3 -Wl,--unresolved-symbols=ignore-all 2>&1 | tail -3
+          ./dump57 test | tee ctrl.txt
+      - name: dump 3 kinds of addresses
+        run: |
+          S=${{ matrix.shard }}
+          gzip -dc c57/dict_all50.txt.gz | ./dump57 b58b $S 20 > b58_$S.tsv 2> dump_$S.log
+          wc -l b58_$S.tsv | tee -a dump_$S.log
+          head -2 b58_$S.tsv | tee -a dump_$S.log
+      - name: reverse-lookup balances
+        run: |
+          S=${{ matrix.shard }}
+          python3 c57/bci60.py --inp b58_$S.tsv --threads 6 --kinds cub --hits hits_$S.tsv > scan_$S.log 2>&1
+          tail -30 scan_$S.log
+          echo "=== HITS_$S ==="
+          cat hits_$S.tsv
+      - name: publish results branch
+        if: always()
+        run: |
+          set -e
+          S=${{ matrix.shard }}
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/out/s$S && cd /tmp/pub
+          git init -q .
+          git config user.name "agent60"; git config user.email "agent60@users.noreply.github.com"
+          for f in hits_$S.tsv scan_$S.log dump_$S.log ctrl.txt; do
+            [ -f "$GITHUB_WORKSPACE/$f" ] && cp "$GITHUB_WORKSPACE/$f" "out/s$S/" || true
+          done
+          git add -A out
+          git commit -q -m "hunt60 shard $S"
+          git push -q -f https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }} HEAD:refs/heads/agent/results/hunt60-s$S
