@@ -1,0 +1,1 @@
+chain=eth shard=0 rpc=https://rpc.mevblocker.io batch=500
