@@ -1,0 +1,53 @@
+name: hunt54
+# 肉鸡：20 个免费 runner 各扫 1/20 的「两词口令」空间（priv=SHA256(w1 w2) 与 XRPL 家族种子两条路）
+on:
+  push:
+    branches: [agent/hunt54]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hunt54-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build fam50
+        run: |
+          set -e
+          gcc -O2 -march=native -o fam50 hunt/fam50.c -lcrypto \
+            || gcc -O2 -march=native -o fam50 hunt/fam50.c /usr/lib/x86_64-linux-gnu/libcrypto.so.3 -Wl,--unresolved-symbols=ignore-all
+          ./fam50 test | tee hunt/test.txt
+          grep -ci fail hunt/test.txt | xargs -I{} sh -c 'test {} -eq 0'
+      - name: gen shard of 2-word space
+        run: |
+          set -e
+          S=${{ matrix.shard }}; M=20
+          awk 'BEGIN{while((getline w<"hunt/core2000.txt")>0) a[++n]=w} {for(i=1;i<=n;i++) print $0" "a[i]}' hunt/core2000.txt \
+            | awk -v s=$S -v m=$M 'NR%m==s' > /tmp/shard.txt
+          echo "shard=$S lines=$(wc -l < /tmp/shard.txt)"; head -2 /tmp/shard.txt
+      - name: scan dict + fam
+        run: |
+          set -e
+          S=${{ matrix.shard }}
+          mkdir -p hunt/results
+          ./fam50 dict hunt/tgt50.txt /tmp/shard.txt 50000 > hunt/results/dict_s$S.txt 2> /tmp/dict_s$S.prog
+          ./fam50 fam   hunt/tgt50.txt /tmp/shard.txt 1 1 50000 > hunt/results/fam_s$S.txt 2> /tmp/fam_s$S.prog
+          echo "=== dict s$S ==="; cat hunt/results/dict_s$S.txt; tail -1 /tmp/dict_s$S.prog
+          echo "=== fam  s$S ==="; cat hunt/results/fam_s$S.txt;  tail -1 /tmp/fam_s$S.prog
+      - name: push results branch
+        run: |
+          set -e
+          S=${{ matrix.shard }}
+          git config user.name  "codex-agent"
+          git config user.email "codex-agent@users.noreply.github.com"
+          git add -f hunt/results/dict_s$S.txt hunt/results/fam_s$S.txt hunt/test.txt
+          git commit -m "hunt54 results shard $S" -q
+          git push -f origin HEAD:refs/heads/agent/results/hunt54-s$S
