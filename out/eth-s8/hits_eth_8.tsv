@@ -1,0 +1,2 @@
+millionaires	0x6cebff11d72a10dc183cf61b813fa173ea9a1bd2	10000000000
+SUMMARY {"rpc": "https://rpc.mevblocker.io", "batch": 500, "threads": 3, "checked": 653554, "minutes": 11.91, "addr_per_s": 914.4, "hits": 1, "err": 0, "retry": 218, "gaveup": 0, "hit_list": [{"word": "millionaires", "addr": "0x6cebff11d72a10dc183cf61b813fa173ea9a1bd2", "wei": "10000000000"}]}
