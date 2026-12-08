@@ -1,0 +1,2 @@
+shelby	0x7dba454bfcb66ccaec03a52516649ee7d2a06663	1
+SUMMARY {"rpc": "https://rpc.mevblocker.io", "batch": 500, "threads": 3, "checked": 653554, "minutes": 11.67, "addr_per_s": 933.1, "hits": 1, "err": 0, "retry": 180, "gaveup": 0, "hit_list": [{"word": "shelby", "addr": "0x7dba454bfcb66ccaec03a52516649ee7d2a06663", "wei": "1"}]}
