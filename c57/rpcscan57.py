@@ -40,7 +40,7 @@ def sender():
         if item is None: break
         body=json.dumps([{"jsonrpc":"2.0","id":i,"method":"eth_getBalance","params":[a,"latest"]} for i,(w,a) in enumerate(item)])
         got=None
-        for attempt in range(6):
+        for attempt in range(12):   # R58：公共 RPC 会持续限流，退避要够久（宁可慢，不要 gaveup 漏数据）
             try:
                 st, raw = post(c, body)
                 if st in (408,429,500,502,503,504) or "Rate limit" in raw[:200] or '"error"' in raw[:120]:
