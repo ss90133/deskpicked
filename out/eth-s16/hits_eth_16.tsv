@@ -1,0 +1,2 @@
+Lima	0xe5d4271f82b7e3e0c8115ad7420dfe543596cb5b	7495
+SUMMARY {"rpc": "https://rpc.mevblocker.io", "batch": 500, "threads": 3, "checked": 653554, "minutes": 11.03, "addr_per_s": 987.3, "hits": 1, "err": 0, "retry": 302, "gaveup": 0, "hit_list": [{"word": "Lima", "addr": "0xe5d4271f82b7e3e0c8115ad7420dfe543596cb5b", "wei": "7495"}]}
