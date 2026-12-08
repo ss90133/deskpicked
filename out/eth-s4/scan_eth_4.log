@@ -1,0 +1,13 @@
+  50,000 条 0.4min 2167 addr/s hits=0 err=0 retry=0 gaveup=0
+  100,000 条 1.3min 1244 addr/s hits=0 err=0 retry=33 gaveup=0
+  150,000 条 2.2min 1143 addr/s hits=0 err=0 retry=59 gaveup=0
+  200,000 条 3.0min 1095 addr/s hits=0 err=0 retry=78 gaveup=0
+  250,000 条 4.1min 1007 addr/s hits=0 err=0 retry=91 gaveup=0
+  300,000 条 4.8min 1032 addr/s hits=0 err=0 retry=93 gaveup=0
+  350,000 条 5.9min 984 addr/s hits=0 err=0 retry=102 gaveup=0
+  400,000 条 6.7min 993 addr/s hits=0 err=0 retry=104 gaveup=0
+  450,000 条 8.0min 942 addr/s hits=0 err=0 retry=107 gaveup=0
+  500,000 条 8.6min 967 addr/s hits=0 err=0 retry=111 gaveup=0
+  550,000 条 10.2min 903 addr/s hits=0 err=0 retry=129 gaveup=0
+  600,000 条 11.3min 883 addr/s hits=0 err=0 retry=132 gaveup=0
+  650,000 条 11.9min 909 addr/s hits=0 err=0 retry=142 gaveup=0
