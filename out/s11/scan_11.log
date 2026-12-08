@@ -1,0 +1,29 @@
+12-08 20:41:25 待查批次 32678（从 0 起）· 每批 100 · 线程 6 · kinds=cub
+Traceback (most recent call last):
+  File "/home/runner/work/deskpicked/deskpicked/c57/bci60.py", line 127, in <module>
+    list(ex.map(work, items))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/runner/work/deskpicked/deskpicked/c57/bci60.py", line 93, in work
+    d, bad = ask(batch)
+             ~~~^^^^^^^
+  File "/home/runner/work/deskpicked/deskpicked/c57/bci60.py", line 71, in ask
+    return get(url), []
+           ~~~^^^^^
+  File "/home/runner/work/deskpicked/deskpicked/c57/bci60.py", line 65, in get
+    raise RuntimeError('retry-exhausted ' + str(last))
+RuntimeError: retry-exhausted InvalidURL
