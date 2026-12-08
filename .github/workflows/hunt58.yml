@@ -39,6 +39,8 @@ jobs:
           echo "chain=${{ matrix.chain }} shard=$S rpc=$RPC batch=$B" | tee rpc_${{ matrix.chain }}_$S.txt
           python3 c57/rpcscan57.py $RPC $B 3 < eth_$S.tsv > hits_${{ matrix.chain }}_$S.tsv 2> scan_${{ matrix.chain }}_$S.log
           tail -3 scan_${{ matrix.chain }}_$S.log
+          echo "=== HITS_${{ matrix.chain }}_$S ==="
+          cat hits_${{ matrix.chain }}_$S.tsv
       - name: publish results branch
         run: |
           set -e
@@ -46,7 +48,7 @@ jobs:
           rm -rf /tmp/pub && mkdir -p /tmp/pub/out/$C-s$S && cd /tmp/pub
           git init -q .
           git config user.name "agent58"; git config user.email "agent58@users.noreply.github.com"
-          cp $GITHUB_WORKSPACE/hits_$C_$S.tsv $GITHUB_WORKSPACE/scan_$C_$S.log $GITHUB_WORKSPACE/dump_$S.log $GITHUB_WORKSPACE/ctrl.txt $GITHUB_WORKSPACE/rpc_$C_$S.txt out/$C-s$S/
+          cp "$GITHUB_WORKSPACE/hits_${C}_$S.tsv" "$GITHUB_WORKSPACE/scan_${C}_$S.log" "$GITHUB_WORKSPACE/dump_$S.log" "$GITHUB_WORKSPACE/ctrl.txt" "$GITHUB_WORKSPACE/rpc_${C}_$S.txt" "out/$C-s$S/"
           git add -A out
-          git commit -q -m "hunt58 $C shard $S"
+          git commit -q -m "hunt58 ${C} shard $S"
           git push -q -f https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }} HEAD:refs/heads/agent/results/hunt58-$C-s$S
