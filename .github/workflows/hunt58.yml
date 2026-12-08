@@ -32,7 +32,7 @@ jobs:
         run: |
           S=${{ matrix.shard }}
           if [ "${{ matrix.chain }}" = eth ]; then
-  RPC=https://rpc.mevblocker.io; B=500   # R58 实测：mevblocker 单 runner 稳定 ~900 addr/s；publicnode/zan.top 会把 job 拖到 >38min
+          RPC=https://rpc.mevblocker.io; B=500   # R58 实测：mevblocker 单 runner 稳定 ~900 addr/s；publicnode/zan.top 会把 job 拖到 >38min
           else
             RPC=https://bsc-rpc.publicnode.com; B=1000
           fi
