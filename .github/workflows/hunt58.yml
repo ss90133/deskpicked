@@ -1,0 +1,54 @@
+name: hunt58-evm-multichain
+# R58：同一份 13,071,086 条口令空间 × ETH/BSC 两条 EVM 链的反向查链（修 bug #137：hits 被 SUMMARY 覆盖）
+on:
+  push:
+    branches: [agent/hunt58]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hunt58-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: [eth, bsc]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dumper
+        run: |
+          gcc -O2 -march=native -o dump57 c57/dump57.c /usr/lib/x86_64-linux-gnu/libcrypto.so.3 -Wl,--unresolved-symbols=ignore-all 2>&1 | tail -3
+          ./dump57 test | tee ctrl.txt
+      - name: dump addresses
+        run: |
+          gzip -dc c57/dict_all50.txt.gz | ./dump57 eth ${{ matrix.shard }} 20 > eth_${{ matrix.shard }}.tsv 2> dump_${{ matrix.shard }}.log
+          wc -l eth_${{ matrix.shard }}.tsv | tee -a dump_${{ matrix.shard }}.log
+      - name: reverse-lookup balances
+        run: |
+          S=${{ matrix.shard }}
+          if [ "${{ matrix.chain }}" = eth ]; then
+            if [ "$S" -lt 7 ]; then RPC=https://ethereum-rpc.publicnode.com; B=1000;
+            elif [ "$S" -lt 14 ]; then RPC=https://rpc.mevblocker.io; B=500;
+            else RPC=https://api.zan.top/eth-mainnet; B=500; fi
+          else
+            RPC=https://bsc-rpc.publicnode.com; B=1000
+          fi
+          echo "chain=${{ matrix.chain }} shard=$S rpc=$RPC batch=$B" | tee rpc_${{ matrix.chain }}_$S.txt
+          python3 c57/rpcscan57.py $RPC $B 3 < eth_$S.tsv > hits_${{ matrix.chain }}_$S.tsv 2> scan_${{ matrix.chain }}_$S.log
+          tail -3 scan_${{ matrix.chain }}_$S.log
+      - name: publish results branch
+        run: |
+          set -e
+          S=${{ matrix.shard }}; C=${{ matrix.chain }}
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/out/$C-s$S && cd /tmp/pub
+          git init -q .
+          git config user.name "agent58"; git config user.email "agent58@users.noreply.github.com"
+          cp $GITHUB_WORKSPACE/hits_$C_$S.tsv $GITHUB_WORKSPACE/scan_$C_$S.log $GITHUB_WORKSPACE/dump_$S.log $GITHUB_WORKSPACE/ctrl.txt $GITHUB_WORKSPACE/rpc_$C_$S.txt out/$C-s$S/
+          git add -A out
+          git commit -q -m "hunt58 $C shard $S"
+          git push -q -f https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }} HEAD:refs/heads/agent/results/hunt58-$C-s$S

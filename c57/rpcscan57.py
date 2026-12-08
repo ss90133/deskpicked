@@ -10,7 +10,7 @@ u = urllib.parse.urlparse(RPC); HOST = u.netloc; PATH = u.path or "/"
 q = queue.Queue(maxsize=NTH*3)
 lock = threading.Lock()
 stat = dict(n=0, err=0, retry=0, gaveup=0, hits=0, batch=0, t0=time.time())
-hitf = open("/dev/stdout", "a", buffering=1)
+HITS=[]
 
 def reader():
     b=[]
@@ -68,8 +68,8 @@ def sender():
         with lock:
             stat['n']+=len(item); stat['batch']+=1
             if loc:
-                stat['hits']+=len(loc)
-                for w,a,v in loc: hitf.write(f"{w}\t{a}\t{v}\n")
+                stat['hits']+=len(loc); HITS.extend(loc)
+                for w,a,v in loc: print(f"{w}\t{a}\t{v}", flush=True)
         if stat['batch']%100==0:
             dt=time.time()-stat['t0']
             sys.stderr.write(f"  {stat['n']:,} 条 {dt/60:.1f}min {stat['n']/max(dt,1):.0f} addr/s hits={stat['hits']} err={stat['err']} retry={stat['retry']} gaveup={stat['gaveup']}\n"); sys.stderr.flush()
@@ -80,6 +80,8 @@ for t in ws: t.start()
 r.join()
 for t in ws: t.join()
 dt=time.time()-stat['t0']
+HITS.sort(key=lambda t:-t[2])
 print("SUMMARY "+json.dumps(dict(rpc=RPC,batch=BATCH,threads=NTH,checked=stat['n'],
       minutes=round(dt/60,2),addr_per_s=round(stat['n']/max(dt,1),1),hits=stat['hits'],
-      err=stat['err'],retry=stat['retry'],gaveup=stat['gaveup']),ensure_ascii=False))
+      err=stat['err'],retry=stat['retry'],gaveup=stat['gaveup'],
+      hit_list=[{"word":w,"addr":a,"wei":str(v)} for w,a,v in HITS[:300]]),ensure_ascii=False))
