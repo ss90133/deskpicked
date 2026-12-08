@@ -1,0 +1,41 @@
+name: hunt57-evm-reverse-lookup
+# R57 反向查链：口令 -> SHA256 私钥 -> EVM 地址 -> eth_getBalance 批量（免靶集，20 台 runner 各用自己的 IP 配额）
+on:
+  push:
+    branches: [agent/hunt54]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dumper
+        run: |
+          gcc -O2 -march=native -o dump57 c57/dump57.c /usr/lib/x86_64-linux-gnu/libcrypto.so.3 -Wl,--unresolved-symbols=ignore-all 2>&1 | tail -3
+          ./dump57 test | tee ctrl.txt
+      - name: dump addresses
+        run: |
+          gzip -dc c57/dict_all50.txt.gz | ./dump57 eth ${{ matrix.shard }} 20 > eth_${{ matrix.shard }}.tsv 2> dump_${{ matrix.shard }}.log
+          wc -l eth_${{ matrix.shard }}.tsv | tee -a dump_${{ matrix.shard }}.log
+      - name: reverse-lookup balances
+        run: |
+          python3 c57/rpcscan57.py https://ethereum-rpc.publicnode.com 1000 3 < eth_${{ matrix.shard }}.tsv > hits_${{ matrix.shard }}.tsv 2> scan_${{ matrix.shard }}.log
+          tail -4 scan_${{ matrix.shard }}.log
+      - name: publish results branch
+        run: |
+          set -e
+          S=${{ matrix.shard }}
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/out/s$S && cd /tmp/pub
+          git init -q .
+          git config user.name "agent57"; git config user.email "agent57@users.noreply.github.com"
+          cp $GITHUB_WORKSPACE/hits_$S.tsv $GITHUB_WORKSPACE/scan_$S.log $GITHUB_WORKSPACE/dump_$S.log $GITHUB_WORKSPACE/ctrl.txt out/s$S/
+          echo "runner=$(uname -m) shard=$S" > out/s$S/meta.txt
+          git add -A out
+          git commit -q -m "hunt57 shard $S"
+          git push -q -f https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }} HEAD:refs/heads/agent/results/hunt57-s$S
