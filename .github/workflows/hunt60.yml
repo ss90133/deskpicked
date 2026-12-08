@@ -35,7 +35,7 @@ jobs:
         run: |
           S=${{ matrix.shard }}
           python3 c57/bci60.py --inp b58_$S.tsv --threads 6 --kinds cub --hits hits_$S.tsv --used used_$S.tsv > scan_$S.log 2>&1
-gzip -c used_$S.tsv > used_$S.tsv.gz; wc -l used_$S.tsv | tee -a scan_$S.log
+          gzip -c used_$S.tsv > used_$S.tsv.gz; wc -l used_$S.tsv | tee -a scan_$S.log
           tail -30 scan_$S.log
           echo "=== HITS_$S ==="
           cat hits_$S.tsv
