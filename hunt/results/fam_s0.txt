@@ -1,0 +1,1 @@
+DONE fam 200000 词 idx<1 map1 101s 1961 w/s hits=0 跳过=0
