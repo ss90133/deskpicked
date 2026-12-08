@@ -15,6 +15,7 @@ ap.add_argument('--threads', type=int, default=6)
 ap.add_argument('--batch', type=int, default=100)
 ap.add_argument('--kinds', default='cub', help='c=P2PKH压缩 u=P2PKH非压缩 b=P2WPKH 的任意子集')
 ap.add_argument('--hits', default='-')
+ap.add_argument('--used', default='', help='非空则把「用过但余额 0」的地址也写盘（这是口令用名地图，R62 起必须有）')
 ap.add_argument('--state', default='')
 ap.add_argument('--maxbatches', type=int, default=0)
 A = ap.parse_args()
@@ -82,6 +83,7 @@ if A.state and os.path.exists(A.state):
     except Exception: pass
 
 fhit = sys.stdout if A.hits == '-' else open(A.hits, 'w', encoding='utf8')
+fused = open(A.used, 'w', encoding='utf8') if A.used else None
 lock = threading.Lock()
 cnt = {'req': 0, 'done': 0, 'fail': 0, 'bad': 0, 'used': 0, 'hit': 0, 'sat': 0}
 t0 = time.time(); hits = []
@@ -106,8 +108,11 @@ def work(item):
                     fhit.write(line + "\n"); fhit.flush(); log('  *HIT ' + line)
                 elif ntx > 0:
                     cnt['used'] += 1
+                    if fused is not None:
+                        fused.write(f"used\t{w}\t{k}\t{a}\tn_tx={ntx}\treceived={rec}\n")
         cnt['done'] += 1
         if cnt['done'] % 200 == 0:
+            if fused is not None: fused.flush()
             el = time.time() - t0
             log(f"  进度 {cnt['done']} 批 · {cnt['req']/el:.2f} req/s · 用过 {cnt['used']} · 有钱 {cnt['hit']} · 坏批 {cnt['fail']} · 坏地址 {cnt['bad']} · {(cnt['done']-start)*A.batch*len(cols)/el:.0f} addr/s")
         if A.state:
@@ -124,4 +129,7 @@ el = time.time() - t0
 log(f"SUMMARY 批 {cnt['done']} 请求 {cnt['req']} 坏批 {cnt['fail']} 坏地址 {cnt['bad']} "
     f"用过 {cnt['used']} 有钱 {cnt['hit']} 合计 {cnt['sat']/1e8:.8f} BTC · {el:.0f}s · {cnt['done']*A.batch*max(1,len(cols))/max(1,el):.0f} addr/s")
 for h in hits: log(f"HITLIST {h[0]!r} kind={h[1]} {h[2]} {h[3]/1e8:.8f} BTC n_tx={h[4]}")
+if fused is not None:
+    fused.flush(); fused.close()
+    log(f"USED 写了 {cnt['used']} 条 -> {A.used}")
 if cnt['fail']: log(f"WARN 仍有 {cnt['fail']} 个坏批未查（记在日志里，需复跑）")
