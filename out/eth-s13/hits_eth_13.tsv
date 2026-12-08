@@ -1,0 +1,2 @@
+Angelo	0x642caec9719efc408a601e9cc8e0f8e88c0d27fe	7495
+SUMMARY {"rpc": "https://rpc.mevblocker.io", "batch": 500, "threads": 3, "checked": 653554, "minutes": 12.64, "addr_per_s": 861.8, "hits": 1, "err": 0, "retry": 166, "gaveup": 0, "hit_list": [{"word": "Angelo", "addr": "0x642caec9719efc408a601e9cc8e0f8e88c0d27fe", "wei": "7495"}]}
