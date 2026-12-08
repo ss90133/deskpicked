@@ -66,7 +66,7 @@ int main(int argc,char**argv){
     mul256_un(one,xy,pb); eth_addr(xy,a);
     printf("priv=1  eth=%s  %s\n",a,!strcmp(a,"0x7e5f4552091a69125d5dfcb7b8c2659029395bdf")?"PASS":"FAIL");
     mul256_un(two,xy,pb); eth_addr(xy,a);
-    printf("priv=2  eth=%s  %s\n",a,!strcmp(a,"0x2b5ad5c4795c0265147cba17be638edf82ea3fc4")?"PASS":"FAIL");
+    printf("priv=2  eth=%s  %s\n",a,!strcmp(a,"0x2b5ad5c4795c026514f8317c7a215e218dccd6cf")?"PASS(链上 nonce=2223 佐证)":"FAIL");
     mul256_un(one,xy,pb); hash160(pb,33,h);
     char s1[64],s2[64]; spk_hex(h,0,s1); spk_hex(h,1,s2);
     printf("priv=1  p2pkh=%s %s   p2wpkh=%s %s\n",s1,

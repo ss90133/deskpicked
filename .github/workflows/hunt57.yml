@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: hunt57-${{ github.ref }}
+  cancel-in-progress: false   # 扫描要 20–40min，新 push 排队而不是砍掉
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -25,7 +28,13 @@ jobs:
           wc -l eth_${{ matrix.shard }}.tsv | tee -a dump_${{ matrix.shard }}.log
       - name: reverse-lookup balances
         run: |
-          python3 c57/rpcscan57.py https://ethereum-rpc.publicnode.com 1000 3 < eth_${{ matrix.shard }}.tsv > hits_${{ matrix.shard }}.tsv 2> scan_${{ matrix.shard }}.log
+          # 按分片分摊 provider：20 台 runner 各自 IP，但同一家也有 IP 级配额 ⇒ 三家均分
+          S=${{ matrix.shard }}
+          if [ "$S" -lt 7 ];  then RPC=https://ethereum-rpc.publicnode.com; B=1000;
+          elif [ "$S" -lt 14 ]; then RPC=https://rpc.mevblocker.io; B=500;
+          else RPC=https://api.zan.top/eth-mainnet; B=500; fi
+          echo "shard=$S rpc=$RPC batch=$B" | tee rpc_${{ matrix.shard }}.txt
+          python3 c57/rpcscan57.py $RPC $B 3 < eth_${{ matrix.shard }}.tsv > hits_${{ matrix.shard }}.tsv 2> scan_${{ matrix.shard }}.log
           tail -4 scan_${{ matrix.shard }}.log
       - name: publish results branch
         run: |
@@ -34,7 +43,7 @@ jobs:
           rm -rf /tmp/pub && mkdir -p /tmp/pub/out/s$S && cd /tmp/pub
           git init -q .
           git config user.name "agent57"; git config user.email "agent57@users.noreply.github.com"
-          cp $GITHUB_WORKSPACE/hits_$S.tsv $GITHUB_WORKSPACE/scan_$S.log $GITHUB_WORKSPACE/dump_$S.log $GITHUB_WORKSPACE/ctrl.txt out/s$S/
+          cp $GITHUB_WORKSPACE/hits_$S.tsv $GITHUB_WORKSPACE/scan_$S.log $GITHUB_WORKSPACE/dump_$S.log $GITHUB_WORKSPACE/ctrl.txt $GITHUB_WORKSPACE/rpc_$S.txt out/s$S/
           echo "runner=$(uname -m) shard=$S" > out/s$S/meta.txt
           git add -A out
           git commit -q -m "hunt57 shard $S"

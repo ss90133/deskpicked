@@ -1,9 +1,7 @@
 name: hunt54
 # 肉鸡：20 个免费 runner 各扫 1/20 的「两词口令」空间（priv=SHA256(w1 w2) 与 XRPL 家族种子两条路）
 on:
-  push:
-    branches: [agent/hunt54]
-  workflow_dispatch:
+  workflow_dispatch:      # R57：push 触发已关（每次 push 会白烧 20 job，与 hunt57 抢并发）
 permissions:
   contents: write
 concurrency:
