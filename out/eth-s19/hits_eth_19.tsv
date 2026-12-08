@@ -1,0 +1,2 @@
+12	0x689b8d9f054c116adf66bd3de2d4a99c035d1bf5	16
+SUMMARY {"rpc": "https://rpc.mevblocker.io", "batch": 500, "threads": 3, "checked": 653554, "minutes": 11.89, "addr_per_s": 915.8, "hits": 1, "err": 0, "retry": 143, "gaveup": 0, "hit_list": [{"word": "12", "addr": "0x689b8d9f054c116adf66bd3de2d4a99c035d1bf5", "wei": "16"}]}
