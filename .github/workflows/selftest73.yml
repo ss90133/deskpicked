@@ -1,0 +1,23 @@
+name: selftest73
+on: workflow_dispatch
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        run: |
+          set +e
+          cd hunt
+          echo "cwd=$(pwd) 文件清单:"; ls -la; echo "selftest:"; ls -la selftest/
+          echo "sha256:"; sha256sum selftest/plant2.ht selftest/words.txt p68ci
+          echo "words.txt:"; od -c selftest/words.txt | head -3
+          chmod +x p68ci
+          echo "== p68ci test"; ./p68ci test; echo "rc=$?"
+          echo "== 自检 w3（完整输出，不吞 stderr）"
+          ./p68ci w3 selftest/plant2.ht selftest/words.txt selftest/words.txt selftest/words.txt _ 0 1 16 500
+          echo "rc=$?"
+          echo "== 用绝对路径再来一次"
+          ./p68ci w3 "$PWD/selftest/plant2.ht" "$PWD/selftest/words.txt" "$PWD/selftest/words.txt" "$PWD/selftest/words.txt" _ 0 1 16 500 | tail -3
+          echo "rc=$?"
+          echo "== 便携性/内核"; uname -a; grep -m1 flags /proc/cpuinfo | cut -c1-160; echo "SW=[$SW] ST=[$ST] S0=[$S0]"

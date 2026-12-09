@@ -57,7 +57,8 @@ case "$MODE" in
   w4) STA="w4 $ST $SW $SW $SW $SW _" ;;
   *)  STA="w3 $ST $SW $SW $SW _" ;;
 esac
-sout=$(./p68ci $STA 0 1 16 500 2>&1); src=$?
+sout=$(./p68ci $STA 0 1 16 500 2>&1; echo "__rc=$?")   # GitHub 用 bash -e ⇒ 不能裸 `cmd; rc=$?`（否则一失败就先 abort，诊断全丢）
+src=${sout##*__rc=}; sout=${sout%__rc=*}
 sn=$(printf '%s\n' "$sout" | grep -c '^HIT' || true)
 if [ "${sn:-0}" -lt 1 ]; then
   echo "★ 自检失败：$MODE 在小表里找不到埋点 rc=$src 命中=${sn:-0}"
