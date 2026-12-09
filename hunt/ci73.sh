@@ -19,11 +19,15 @@ IFS=',' read -ra TBS <<< "$TABLE"
 for tb in "${TBS[@]}"; do
   tb=${tb## }; tb=${tb%% }
   [ -n "$tb" ] || continue
+  # bug#233：GitHub release 资产硬上限 2,147,483,648 B ⇒ 2.5GB 的 DOGE 表只能以 <名>.gz 传。
+  #   所以下载顺序：先试原名，失败再试 .gz 并就地解压（两张都不到才判失败）。
   if [ ! -s "$tb" ]; then
-    case "$tb" in
-      *.gz) curl -sSL --retry 6 --retry-all-errors -o "$tb" "$REL/${tb%.gz}" && mv "$tb" "$tb.gz" && gunzip "$tb.gz" ;;
-      *)    curl -sSL --retry 6 --retry-all-errors -o "$tb" "$REL/$tb" ;;
-    esac
+    curl -fL --retry 6 --retry-all-errors -sS -o "$tb" "$REL/$tb" 2>>out/dl.err || true
+    if [ ! -s "$tb" ]; then
+      rm -f "$tb"
+      curl -fL --retry 6 --retry-all-errors -sS -o "$tb.gz" "$REL/$tb.gz" 2>>out/dl.err || true
+      [ -s "$tb.gz" ] && { gunzip -f "$tb.gz" || true; }
+    fi
   fi
   [ -s "$tb" ] || { echo "★ 靶表下载失败/为空: $tb（放弃本 job，不做半套 union）"; exit 4; }
   if [ -n "$TABLIST" ]; then TABLIST="$TABLIST,$tb"; else TABLIST="$tb"; fi
