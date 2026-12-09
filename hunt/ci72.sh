@@ -5,7 +5,8 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 J=${J:?需要 J=job 序号}; NSH=${NSH:?需要 NSH}; FAM=${FAM:-w3_1000_us}; TABLE=${TABLE:-d72u.ht}
-REL=https://github.com/ss90133/deskpicked/releases/download/hunt72
+# RELBASE 可指向别的号上的 public repo（第二个号的 CI 直接复用第一个号的靶表，不必再传 320MB）
+REL=${RELBASE:-https://github.com/ss90133/deskpicked/releases/download/hunt72}
 mkdir -p out; t0=$(date +%s)
 [ -s "$TABLE" ] || curl -sSL --retry 5 --retry-all-errors -o "$TABLE" "$REL/$TABLE"
 echo "表 $TABLE $(stat -c %s "$TABLE")B 准备用时 $(( $(date +%s)-t0 ))s  CPU=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-)"
@@ -31,7 +32,7 @@ for f in out/run_*.log; do
   keys=$(awk '/本片刻=/{gsub(/.*本片刻=/,"");gsub(/ .*/,"");print;exit}' "$f")
   secs=$(awk '/SUMMARY/{gsub(/.*秒=/,"");gsub(/ .*/,"");print;exit}' "$f")
   rate=$(awk '/SUMMARY/{gsub(/.*速率=/,"");print;exit}' "$f")
-  nh=$(grep -c '^HIT' "$f" 2>/dev/null || echo 0)
+  nh=$(grep -c '^HIT' "$f" 2>/dev/null; true); nh=${nh:-0}
   printf "ci72\t%s\t%s\t%s/%s\t%s\t%s\t%s\t%s\n" "$FAM" "$TABLE" "$s" "$NSH" "${keys:-0}" "${secs:-0}" "${rate:-0}" "$nh"
 done >> out/cover_ci.tsv
 tail -2 out/cover_ci.tsv
