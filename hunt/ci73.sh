@@ -43,6 +43,10 @@ esac
 # APART=k/n ⇒ 只取第一个词表 A 的第 k 段（0-based，共 n 段）。GitHub job 上限 6 h ⇒
 # 一次 dispatch 最多 40 核 × 6 h × 52k ≈ 1.25×10^10 把；更大的族必须靠 APART 分段派。
 APART=${APART:-1/1}
+# 一个 job 用满 runner 的核（ubuntu-latest 实测 nproc=4；免费档限的是"20 个并发 job"不是核数）
+# ⇒ 单号吞吐从 40 核升到 80 核，一次 dispatch 覆盖同样的族但只用一半时间
+NC=${NC:-$(nproc)}; [ "${NC:-2}" -ge 1 ] || NC=2
+echo "每 job 并行核槽 NC=$NC（NSH 必须 = NC*20*PER）"
 MODE=$1
 case "$MODE" in
   w2) W1=$2; W2=$3; SEP=$4; W3f=""; W4f="" ;;
@@ -76,12 +80,12 @@ mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
   local tot=$(wc -l < "$f"); local k=${APART%%/*}; local n=${APART##*/}; local per=$(( (tot+n-1)/n ))
   local a=$(( k*per+1 )); local b=$(( a+per-1 )); if [ $a -le $tot ]; then sed -n "${a},${b}p" "$f" > "$o"; else : > "$o"; fi; fi; }
 W1P=/tmp/parts/A_${J}.txt; mk "$W1" "$W1P"; W1="$W1P"; FAMT="${FAM}[${APART}]"
-need=$(( 2 * 20 * PER ))
-[ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != 2*20*PER=$need ⇒ 本片集合不覆盖整个空间（覆盖账会错）"
+need=$(( NC * 20 * PER ))
+[ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != NC*20*PER=$need ⇒ 分片集合要么不覆盖、要么大量重复（覆盖账会错）"
 : > out/cover_ci.tsv; : > out/hits_all.txt
 for p in $(seq 0 $(( PER - 1 ))); do
-  for c in 0 1; do
-    S=$(( J * 2 * PER + p * 2 + c ))
+  for c in $(seq 0 $(( NC - 1 ))); do
+    S=$(( J * NC * PER + p * NC + c ))
     [ "$S" -lt "$NSH" ] || continue
     # bug#202：原来 else 分支把 w3 的第三个词表 $W3f 漏了 ⇒ w3 少一个参数 ⇒ 参数整体串位
     #   （和 bug#200 同一类，只是这次被 WW 护栏当场拦成 "0 把"，覆盖账没被骗）
