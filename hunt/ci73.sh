@@ -11,13 +11,27 @@ J=${J:?需要 J=job 序号}; NSH=${NSH:?需要 NSH}
 PER=${PER:-1}; FAM=${FAM:-w3_1000_us}; TABLE=${TABLE:-d72u.ht}
 REL=${RELBASE:-https://github.com/ss90133/deskpicked/releases/download/hunt72}
 mkdir -p out; t0=$(date +%s)
-if [ ! -s "$TABLE" ]; then
-  case "$TABLE" in
-    *.gz) curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/${TABLE%.gz}" && mv "$TABLE" "$TABLE.gz" && gunzip "$TABLE.gz" ;;
-    *)    curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/$TABLE" ;;
-  esac
-fi
-echo "表 $TABLE $(stat -c %s "$TABLE")B 准备 $(( $(date +%s)-t0 ))s CPU=$(grep -m1 'model name' /proc/cpuinfo|cut -d: -f2-) nproc=$(nproc) FAM=$FAM NSH=$NSH PER=$PER"
+# bug#231：TABLE 支持逗号分隔的多表（union）⇒ 一轮 EC 同时查 5 条链的链顶靶表。
+#   依据：p68.c 的 load_list() 本来就按逗号切、hts[16]；瓶颈是 EC 乘法不是查表 ⇒ 多挂表几乎不加钱。
+#   逐张下载缺的资产；任何一张下不到就整体退出（绝不许"少挂几张表却宣称扫过 union"）。
+TABLIST=""
+IFS=',' read -ra TBS <<< "$TABLE"
+for tb in "${TBS[@]}"; do
+  tb=${tb## }; tb=${tb%% }
+  [ -n "$tb" ] || continue
+  if [ ! -s "$tb" ]; then
+    case "$tb" in
+      *.gz) curl -sSL --retry 6 --retry-all-errors -o "$tb" "$REL/${tb%.gz}" && mv "$tb" "$tb.gz" && gunzip "$tb.gz" ;;
+      *)    curl -sSL --retry 6 --retry-all-errors -o "$tb" "$REL/$tb" ;;
+    esac
+  fi
+  [ -s "$tb" ] || { echo "★ 靶表下载失败/为空: $tb（放弃本 job，不做半套 union）"; exit 4; }
+  if [ -n "$TABLIST" ]; then TABLIST="$TABLIST,$tb"; else TABLIST="$tb"; fi
+done
+[ -n "$TABLIST" ] || { echo "★ TABLE 解析为空: '$TABLE'"; exit 4; }
+TABLE="$TABLIST"
+TB_BYTES=0; for tb in ${TABLE//,/ }; do TB_BYTES=$((TB_BYTES + $(stat -c %s "$tb"))); done
+echo "表 $TABLE ${TB_BYTES}B 准备 $(( $(date +%s)-t0 ))s CPU=$(grep -m1 'model name' /proc/cpuinfo|cut -d: -f2-) nproc=$(nproc) FAM=$FAM NSH=$NSH PER=$PER"
 chmod +x p68ci; ./p68ci test | tail -1
 case "$FAM" in
   w3_1000_us)    set -- w3 w/top1000.txt w/top1000.txt w/top1000.txt '_' ;;
