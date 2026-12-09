@@ -11,7 +11,12 @@ J=${J:?需要 J=job 序号}; NSH=${NSH:?需要 NSH}
 PER=${PER:-1}; FAM=${FAM:-w3_1000_us}; TABLE=${TABLE:-d72u.ht}
 REL=${RELBASE:-https://github.com/ss90133/deskpicked/releases/download/hunt72}
 mkdir -p out; t0=$(date +%s)
-[ -s "$TABLE" ] || curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/$TABLE"
+if [ ! -s "$TABLE" ]; then
+  case "$TABLE" in
+    *.gz) curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/${TABLE%.gz}" && mv "$TABLE" "$TABLE.gz" && gunzip "$TABLE.gz" ;;
+    *)    curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/$TABLE" ;;
+  esac
+fi
 echo "表 $TABLE $(stat -c %s "$TABLE")B 准备 $(( $(date +%s)-t0 ))s CPU=$(grep -m1 'model name' /proc/cpuinfo|cut -d: -f2-) nproc=$(nproc) FAM=$FAM NSH=$NSH PER=$PER"
 chmod +x p68ci; ./p68ci test | tail -1
 case "$FAM" in
@@ -32,6 +37,9 @@ case "$FAM" in
 esac
 # bug#200：位置参数必须按 mode 各自解包，错一位就会把 shard/nsh/WW 串到别处
 # （实测串位后 WW=2000000 ⇒ TSZ=1<<2000000 溢出成 1、NW=0 ⇒ EC 多乘被整体跳过 ⇒ 速率假 326×10^4/s、命中恒 0）
+# APART=k/n ⇒ 只取第一个词表 A 的第 k 段（0-based，共 n 段）。GitHub job 上限 6 h ⇒
+# 一次 dispatch 最多 40 核 × 6 h × 52k ≈ 1.25×10^10 把；更大的族必须靠 APART 分段派。
+APART=${APART:-1/1}
 MODE=$1
 case "$MODE" in
   w2) W1=$2; W2=$3; SEP=$4; W3f=""; W4f="" ;;
@@ -51,6 +59,11 @@ case "$MODE" in
   w2) n=$(./p68ci w2 "$ST" "$SW" "$SW" "_" $S0 1 16 500 2>/dev/null | grep -c '^HIT' || true); [ "${n:-0}" -ge 1 ] ;;
 esac || { echo "★ 自检失败：$MODE 在小表里找不到埋进去的 HIT ⇒ 本 job 不出覆盖数"; exit 3; }
 echo "自检 OK（$MODE 能找到埋点）"
+mkdir -p /tmp/parts; mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
+  local tot=$(wc -l < "$f"); local k=${APART%%/*}; local n=${APART##*/}; local per=$(( (tot+n-1)/n ))
+  local s=$(( k*per+1 )); local e=$(( s+per-1 )); [ $s -le $tot ] && sed -n "${s},${e}p" "$f" > "$o" || : > "$o"; fi; }
+W1P=/tmp/parts/A.txt; mk "$W1" "$W1P"
+W1="$W1P"; FAMT="${FAM}[${APART}]"
 need=$(( 2 * 20 * PER ))
 [ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != 2*20*PER=$need ⇒ 本片集合不覆盖整个空间（覆盖账会错）"
 : > out/cover_ci.tsv; : > out/hits_all.txt
@@ -74,7 +87,7 @@ for f in out/run_*.log; do
   secs=$(awk '/SUMMARY/{gsub(/.*秒=/,"");gsub(/ .*/,"");print;exit}' "$f")
   rate=$(awk '/SUMMARY/{gsub(/.*速率=/,"");gsub(/\/s/,"");print;exit}' "$f")
   nh=$(grep -c '^HIT' "$f" || true); nh=${nh:-0}
-  printf "ci73\t%s\t%s\t%s/%s\t%s\t%s\t%s\t%s\n" "$FAM" "$TABLE" "$s" "$NSH" "${keys:-0}" "${secs:-0}" "${rate:-0}" "$nh" >> out/cover_ci.tsv
+  printf "ci73\t%s\t%s\t%s/%s\t%s\t%s\t%s\t%s\n" "$FAMT" "$TABLE" "$s" "$NSH" "${keys:-0}" "${secs:-0}" "${rate:-0}" "$nh" >> out/cover_ci.tsv
 done
 tail -2 out/cover_ci.tsv
 awk -F'\t' '{k+=$5}END{printf "本 job 合计 %d 把钥匙\n", k}' out/cover_ci.tsv

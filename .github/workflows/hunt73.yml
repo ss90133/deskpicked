@@ -7,6 +7,7 @@ on:
       per:   { description: '每核连做片数', required: false, default: '2' }
       table: { description: '靶表名(release 资产)', required: false, default: 'd72u.ht' }
       relbase: { description: 'release 基址(可指别的 public repo)', required: false, default: '' }
+      apart: { description: 'A 词表分段 k/n（大族切多次 dispatch）', required: false, default: '' }
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -25,6 +26,7 @@ jobs:
           PER: ${{ inputs.per }}
           TABLE: ${{ inputs.table }}
           RELBASE: ${{ inputs.relbase }}
+          APART: ${{ inputs.apart }}
         run: bash hunt/ci73.sh
       - uses: actions/upload-artifact@v4
         with:
