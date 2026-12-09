@@ -57,6 +57,17 @@ case "$FAM" in
   w3_3000_sp)    set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt ' ' ;;
   w3_3000_dash)  set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt '-' ;;
   w2_10k_sp)     set -- w2 w/top10k.txt w/top10k.txt ' ' ;;
+  # 第 90 轮扩充：把"未跑过的分隔符/尺寸"变成可直接排队的名字（9 表 ⇒ 每一行都顺带顶 BTC/DASH 两条薄链）。
+  # 注意：cat（无分隔符）会被下面 `for v in "$W1" "$W2" "$SEP"` 的非空校验拦掉 ⇒ 这里只加非空分隔符。
+  w2_10k_us)     set -- w2 w/top10k.txt w/top10k.txt '_' ;;
+  w2_10k_dash)   set -- w2 w/top10k.txt w/top10k.txt '-' ;;
+  w2_10k_dot)    set -- w2 w/top10k.txt w/top10k.txt '.' ;;
+  w3_1000_dot)   set -- w3 w/top1000.txt w/top1000.txt w/top1000.txt '.' ;;
+  w3_2000_dot)   set -- w3 w/top2000.txt w/top2000.txt w/top2000.txt '.' ;;
+  w3_3000_dot)   set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt '.' ;;
+  w4_500_dot)    set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  '.' ;;
+  w4_500_dash)   set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  '-' ;;
+  w4_1000_dot)   set -- w4 w/top1000.txt w/top1000.txt w/top1000.txt w/top1000.txt '.' ;;
   *) echo "未知家族: $FAM"; exit 2 ;;
 esac
 # bug#200：位置参数必须按 mode 各自解包，错一位就会把 shard/nsh/WW 串到别处
