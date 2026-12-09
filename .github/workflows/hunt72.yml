@@ -1,0 +1,29 @@
+name: hunt72-ci
+on:
+  workflow_dispatch:
+    inputs:
+      fam:   { description: '家族', required: false, default: 'w3_1000_us' }
+      nsh:   { description: '总片数 (= 2*jobs)', required: false, default: '40' }
+      table: { description: '靶表名（release hunt72 资产）', required: false, default: 'd72u.ht' }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: scan
+        env:
+          J: ${{ matrix.job }}
+          FAM: ${{ inputs.fam }}
+          NSH: ${{ inputs.nsh }}
+          TABLE: ${{ inputs.table }}
+        run: bash hunt/ci72.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci72-${{ inputs.table }}-${{ inputs.fam }}-j${{ matrix.job }}-r${{ github.run_number }}
+          path: hunt/out/
+          if-no-files-found: warn
