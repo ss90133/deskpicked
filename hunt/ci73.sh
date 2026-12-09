@@ -32,6 +32,9 @@ case "$FAM" in
   w4_500_sp)     set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  ' ' ;;
   w4_300_us)     set -- w4 w/top300.txt  w/top300.txt  w/top300.txt  w/top300.txt  '_' ;;
   w4_300_sp)     set -- w4 w/top300.txt  w/top300.txt  w/top300.txt  w/top300.txt  ' ' ;;
+  w3_3000_us)    set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt '_' ;;
+  w3_3000_sp)    set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt ' ' ;;
+  w3_3000_dash)  set -- w3 w/top3000.txt w/top3000.txt w/top3000.txt '-' ;;
   w2_10k_sp)     set -- w2 w/top10k.txt w/top10k.txt ' ' ;;
   *) echo "未知家族: $FAM"; exit 2 ;;
 esac
@@ -67,7 +70,7 @@ if [ "${sn:-0}" -lt 1 ]; then
   exit 3
 fi
 echo "自检 OK（$MODE 找到埋点 $sn 个）"
-# APART=k/n ⇒ 只取 A 词表的一段（GitHub job 6 h 上限 ⇒ 一次 dispatch ≈ 40 核 × 6 h × 52k = 1.25×10^10 把封顶）
+# APART=k/n ⇒ 只取 A 词表的一段（GitHub job 6 h 上限 ⇒ 一次 dispatch 封顶 = 40 核 × 21600 s × 52k ≈ 4.5×10^10 把）
 mkdir -p /tmp/parts
 mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
   local tot=$(wc -l < "$f"); local k=${APART%%/*}; local n=${APART##*/}; local per=$(( (tot+n-1)/n ))
