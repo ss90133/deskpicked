@@ -49,21 +49,29 @@ esac
 for v in "$W1" "$W2" "$SEP"; do [ -n "$v" ] || { echo "参数解包错: MODE=$MODE ⇒ W1='$W1' W2='$W2' SEP='$SEP'"; exit 2; }; done
 [ "$MODE" = w3 ] && { [ -n "$W3f" ] || { echo "w3 缺第三个词表"; exit 2; }; }
 [ "$MODE" = w4 ] && { [ -n "$W4f" ] || { echo "w4 缺第四个词表"; exit 2; }; }
-# —— 自检（每 job 一开跑就做一次）：21MB 小靶表里埋了 alpha_beta_gamma / alpha_beta_gamma_delta，
+# —— 埋点自检（每 job 一开跑就做一次）：21 MB 小靶表里埋了 alpha_beta_gamma / alpha_beta_gamma_delta，
 #    扫不到就说明参数、ABI 或指令集在 runner 上出问题，绝不许再往下跑（bug#200 就是"错得很安静"）
-st(){ n=$(./p68ci $1 "$ST" "$SW" "$SW" $2 "$S0" 1 16 500 2>/dev/null | grep -c '^HIT' || true); [ "${n:-0}" -ge 1 ]; }
-ST=selftest/plant2.ht; SW=selftest/words.txt; S0=0
+ST=selftest/plant2.ht; SW=selftest/words.txt
 case "$MODE" in
-  w3) st w3 "_" ;;
-  w4) n=$(./p68ci w4 "$ST" "$SW" "$SW" "$SW" "$SW" "_" $S0 1 16 500 2>/dev/null | grep -c '^HIT' || true); [ "${n:-0}" -ge 1 ] ;;
-  w2) n=$(./p68ci w2 "$ST" "$SW" "$SW" "_" $S0 1 16 500 2>/dev/null | grep -c '^HIT' || true); [ "${n:-0}" -ge 1 ] ;;
-esac || { echo "★ 自检失败：$MODE 在小表里找不到埋进去的 HIT ⇒ 本 job 不出覆盖数"; exit 3; }
-echo "自检 OK（$MODE 能找到埋点）"
-mkdir -p /tmp/parts; mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
+  w2) STA="w2 $ST $SW $SW _" ;;
+  w4) STA="w4 $ST $SW $SW $SW $SW _" ;;
+  *)  STA="w3 $ST $SW $SW $SW _" ;;
+esac
+sout=$(./p68ci $STA 0 1 16 500 2>&1); src=$?
+sn=$(printf '%s\n' "$sout" | grep -c '^HIT' || true)
+if [ "${sn:-0}" -lt 1 ]; then
+  echo "★ 自检失败：$MODE 在小表里找不到埋点 rc=$src 命中=${sn:-0}"
+  ls -la selftest/ 2>&1 | sed 's/^/    /'
+  printf '%s\n' "$sout" | tail -6 | sed 's/^/    /'
+  exit 3
+fi
+echo "自检 OK（$MODE 找到埋点 $sn 个）"
+# APART=k/n ⇒ 只取 A 词表的一段（GitHub job 6 h 上限 ⇒ 一次 dispatch ≈ 40 核 × 6 h × 52k = 1.25×10^10 把封顶）
+mkdir -p /tmp/parts
+mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
   local tot=$(wc -l < "$f"); local k=${APART%%/*}; local n=${APART##*/}; local per=$(( (tot+n-1)/n ))
-  local s=$(( k*per+1 )); local e=$(( s+per-1 )); [ $s -le $tot ] && sed -n "${s},${e}p" "$f" > "$o" || : > "$o"; fi; }
-W1P=/tmp/parts/A.txt; mk "$W1" "$W1P"
-W1="$W1P"; FAMT="${FAM}[${APART}]"
+  local a=$(( k*per+1 )); local b=$(( a+per-1 )); if [ $a -le $tot ]; then sed -n "${a},${b}p" "$f" > "$o"; else : > "$o"; fi; fi; }
+W1P=/tmp/parts/A_${J}.txt; mk "$W1" "$W1P"; W1="$W1P"; FAMT="${FAM}[${APART}]"
 need=$(( 2 * 20 * PER ))
 [ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != 2*20*PER=$need ⇒ 本片集合不覆盖整个空间（覆盖账会错）"
 : > out/cover_ci.tsv; : > out/hits_all.txt
