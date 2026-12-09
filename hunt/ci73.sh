@@ -80,11 +80,13 @@ for p in $(seq 0 $(( PER - 1 ))); do
   for c in 0 1; do
     S=$(( J * 2 * PER + p * 2 + c ))
     [ "$S" -lt "$NSH" ] || continue
-    if [ "$MODE" = w4 ]; then
-      ./p68ci $MODE "$TABLE" "$W1" "$W2" "$W3f" "$W4f" "$SEP" $S $NSH 16 4000000 > out/run_${S}.log 2>&1 &
-    else
-      ./p68ci $MODE "$TABLE" "$W1" "$W2" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 &
-    fi
+    # bug#202：原来 else 分支把 w3 的第三个词表 $W3f 漏了 ⇒ w3 少一个参数 ⇒ 参数整体串位
+    #   （和 bug#200 同一类，只是这次被 WW 护栏当场拦成 "0 把"，覆盖账没被骗）
+    case "$MODE" in
+      w4) ./p68ci w4 "$TABLE" "$W1" "$W2" "$W3f" "$W4f" "$SEP" $S $NSH 16 4000000 > out/run_${S}.log 2>&1 & ;;
+      w3) ./p68ci w3 "$TABLE" "$W1" "$W2" "$W3f" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 & ;;
+      *)  ./p68ci w2 "$TABLE" "$W1" "$W2" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 & ;;
+    esac
   done
   wait
   grep -h '^HIT' out/run_*.log >> out/hits_all.txt 2>/dev/null || true
@@ -99,4 +101,6 @@ for f in out/run_*.log; do
   printf "ci73\t%s\t%s\t%s/%s\t%s\t%s\t%s\t%s\n" "$FAMT" "$TABLE" "$s" "$NSH" "${keys:-0}" "${secs:-0}" "${rate:-0}" "$nh" >> out/cover_ci.tsv
 done
 tail -2 out/cover_ci.tsv
-awk -F'\t' '{k+=$5}END{printf "本 job 合计 %d 把钥匙\n", k}' out/cover_ci.tsv
+tot=$(awk -F'\t' '{k+=$5}END{printf "%d", k}' out/cover_ci.tsv)
+echo "本 job 合计 ${tot} 把钥匙"
+[ "${tot:-0}" -gt 0 ] || { echo "★ 本 job 一把都没扫（0 把）⇒ 参数/表有问题，判失败"; head -3 out/run_*.log | sed 's/^/    /'; exit 4; }
