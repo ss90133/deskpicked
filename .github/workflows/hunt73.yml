@@ -1,0 +1,33 @@
+name: hunt73-ci
+on:
+  workflow_dispatch:
+    inputs:
+      fam:   { description: '家族(见 ci73.sh)', required: false, default: 'w3_2000_us' }
+      nsh:   { description: '总片数 = 2*20*PER', required: false, default: '80' }
+      per:   { description: '每核连做片数', required: false, default: '2' }
+      table: { description: '靶表名(release 资产)', required: false, default: 'd72u.ht' }
+      relbase: { description: 'release 基址(可指别的 public repo)', required: false, default: '' }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: scan
+        env:
+          J: ${{ matrix.job }}
+          FAM: ${{ inputs.fam }}
+          NSH: ${{ inputs.nsh }}
+          PER: ${{ inputs.per }}
+          TABLE: ${{ inputs.table }}
+          RELBASE: ${{ inputs.relbase }}
+        run: bash hunt/ci73.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci73-${{ inputs.table }}-${{ inputs.fam }}-j${{ matrix.job }}-r${{ github.run_number }}
+          path: hunt/out/
+          if-no-files-found: warn

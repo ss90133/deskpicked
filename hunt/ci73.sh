@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# 第 73 轮：CI 肉鸡扫描器 v2。相对 ci72.sh 的三处升级：
+#  (1) 新增 w4（四词组）⇒ BTC 表建好后 1e12 级别的空间终于能切片外包
+#  (2) PER = 每个核槽连做几片 ⇒ 一次 dispatch 覆盖的钥匙数可按 6h/job 上限自由放大
+#      覆盖条件：NSH == 2 * 20 * PER（20 job × 2 核）
+#  (3) 靶表按 TABLE 名从任意 public repo 的 Release 资产拉（BTC 表将挂在 ss90133/deskpicked）
+# 口径不变：priv = SHA256(口令) 大端整数；命中判据 = hash160(公钥) ∈ 靶表；CI 只吐候选，回本机验真。
+set -uo pipefail
+cd "$(dirname "$0")"
+J=${J:?需要 J=job 序号}; NSH=${NSH:?需要 NSH}
+PER=${PER:-1}; FAM=${FAM:-w3_1000_us}; TABLE=${TABLE:-d72u.ht}
+REL=${RELBASE:-https://github.com/ss90133/deskpicked/releases/download/hunt72}
+mkdir -p out; t0=$(date +%s)
+[ -s "$TABLE" ] || curl -sSL --retry 6 --retry-all-errors -o "$TABLE" "$REL/$TABLE"
+echo "表 $TABLE $(stat -c %s "$TABLE")B 准备 $(( $(date +%s)-t0 ))s CPU=$(grep -m1 'model name' /proc/cpuinfo|cut -d: -f2-) nproc=$(nproc) FAM=$FAM NSH=$NSH PER=$PER"
+chmod +x p68ci; ./p68ci test | tail -1
+case "$FAM" in
+  w3_1000_us)    set -- w3 w/top1000.txt w/top1000.txt w/top1000.txt '_' ;;
+  w3_1000_sp)    set -- w3 w/top1000.txt w/top1000.txt w/top1000.txt ' ' ;;
+  w3_1000_dash)  set -- w3 w/top1000.txt w/top1000.txt w/top1000.txt '-' ;;
+  w3_2000_us)    set -- w3 w/top2000.txt w/top2000.txt w/top2000.txt '_' ;;
+  w3_2000_sp)    set -- w3 w/top2000.txt w/top2000.txt w/top2000.txt ' ' ;;
+  w3_2000_dash)  set -- w3 w/top2000.txt w/top2000.txt w/top2000.txt '-' ;;
+  w4_1000_us)    set -- w4 w/top1000.txt w/top1000.txt w/top1000.txt w/top1000.txt '_' ;;
+  w4_1000_sp)    set -- w4 w/top1000.txt w/top1000.txt w/top1000.txt w/top1000.txt ' ' ;;
+  w4_500_us)     set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  '_' ;;
+  w4_500_sp)     set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  ' ' ;;
+  w4_300_us)     set -- w4 w/top300.txt  w/top300.txt  w/top300.txt  w/top300.txt  '_' ;;
+  w4_300_sp)     set -- w4 w/top300.txt  w/top300.txt  w/top300.txt  w/top300.txt  ' ' ;;
+  w2_10k_sp)     set -- w2 w/top10k.txt w/top10k.txt ' ' ;;
+  *) echo "未知家族: $FAM"; exit 2 ;;
+esac
+MODE=$1; W1=$2; W2=$3; SEP=$4
+if [ "$MODE" = w4 ]; then W3f=$5; W4f=$6; shift 6; else W3f=$5; shift 5; fi
+need=$(( 2 * 20 * PER ))
+[ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != 2*20*PER=$need ⇒ 本片集合不覆盖整个空间（覆盖账会错）"
+: > out/cover_ci.tsv; : > out/hits_all.txt
+for p in $(seq 0 $(( PER - 1 ))); do
+  for c in 0 1; do
+    S=$(( J * 2 * PER + p * 2 + c ))
+    [ "$S" -lt "$NSH" ] || continue
+    if [ "$MODE" = w4 ]; then
+      ./p68ci $MODE "$TABLE" "$W1" "$W2" "$W3f" "$W4f" "$SEP" $S $NSH 16 4000000 > out/run_${S}.log 2>&1 &
+    else
+      ./p68ci $MODE "$TABLE" "$W1" "$W2" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 &
+    fi
+  done
+  wait
+  grep -h '^HIT' out/run_*.log >> out/hits_all.txt 2>/dev/null || true
+done
+grep -h '^HIT' out/run_*.log > out/hits_${J}.txt 2>/dev/null || true
+for f in out/run_*.log; do
+  s=$(basename "$f" .log); s=${s#run_}
+  keys=$(awk '/SUMMARY/{gsub(/.*条=/,"");gsub(/ .*/,"");print;exit}' "$f")
+  secs=$(awk '/SUMMARY/{gsub(/.*秒=/,"");gsub(/ .*/,"");print;exit}' "$f")
+  rate=$(awk '/SUMMARY/{gsub(/.*速率=/,"");gsub(/\/s/,"");print;exit}' "$f")
+  nh=$(grep -c '^HIT' "$f" || true); nh=${nh:-0}
+  printf "ci73\t%s\t%s\t%s/%s\t%s\t%s\t%s\t%s\n" "$FAM" "$TABLE" "$s" "$NSH" "${keys:-0}" "${secs:-0}" "${rate:-0}" "$nh" >> out/cover_ci.tsv
+done
+tail -2 out/cover_ci.tsv
+awk -F'\t' '{k+=$5}END{printf "本 job 合计 %d 把钥匙\n", k}' out/cover_ci.tsv
