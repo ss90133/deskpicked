@@ -11,6 +11,9 @@ J=${J:?需要 J=job 序号}; NSH=${NSH:?需要 NSH}
 PER=${PER:-1}; FAM=${FAM:-w3_1000_us}; TABLE=${TABLE:-d72u.ht}
 REL=${RELBASE:-https://github.com/ss90133/deskpicked/releases/download/hunt72}
 mkdir -p out; t0=$(date +%s)
+# bug#241：repo 里 commit 了旧的 hunt/out/run_*.log ⇒ 收尾的 `for f in out/run_*.log` 会把
+# 别家 job 的旧日志也写成 0 把的行，收集端"先见即保留"于是把真行挤掉（CI 少记 ~40%）。
+rm -f out/run_*.log out/cover_ci.tsv out/hits_all.txt
 # bug#231：TABLE 支持逗号分隔的多表（union）⇒ 一轮 EC 同时查 5 条链的链顶靶表。
 #   依据：p68.c 的 load_list() 本来就按逗号切、hts[16]；瓶颈是 EC 乘法不是查表 ⇒ 多挂表几乎不加钱。
 #   逐张下载缺的资产；任何一张下不到就整体退出（绝不许"少挂几张表却宣称扫过 union"）。
