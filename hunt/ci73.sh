@@ -68,6 +68,12 @@ case "$FAM" in
   w4_500_dot)    set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  '.' ;;
   w4_500_dash)   set -- w4 w/top500.txt  w/top500.txt  w/top500.txt  w/top500.txt  '-' ;;
   w4_1000_dot)   set -- w4 w/top1000.txt w/top1000.txt w/top1000.txt w/top1000.txt '.' ;;
+  # 第 92 轮：穷举"短密码"全空间（引擎新模式 enum）⇒ APART 这一列对 enum 的含义变成 KRANGE=k/n
+  ex_cs36_l6)    set -- enum 6 cs36 ;;
+  ex_cs95_l5)    set -- enum 5 cs95 ;;
+  ex_cs26_l7)    set -- enum 7 cs26 ;;
+  ex_cs36_l7)    set -- enum 7 cs36 ;;
+  ex_cs62_l6)    set -- enum 6 cs62 ;;
   *) echo "未知家族: $FAM"; exit 2 ;;
 esac
 # bug#200：位置参数必须按 mode 各自解包，错一位就会把 shard/nsh/WW 串到别处
@@ -84,16 +90,22 @@ case "$MODE" in
   w2) W1=$2; W2=$3; SEP=$4; W3f=""; W4f="" ;;
   w3) W1=$2; W2=$3; W3f=$4; SEP=$5; W4f="" ;;
   w4) W1=$2; W2=$3; W3f=$4; W4f=$5; SEP=$6 ;;
+  enum) LEN=$2; CS=$3; W1=""; W2=""; W3f=""; W4f=""; SEP="" ;;
 esac
-for v in "$W1" "$W2" "$SEP"; do [ -n "$v" ] || { echo "参数解包错: MODE=$MODE ⇒ W1='$W1' W2='$W2' SEP='$SEP'"; exit 2; }; done
+if [ "$MODE" = enum ]; then
+  [ -n "$LEN" ] && [ -n "$CS" ] || { echo "参数解包错: MODE=enum ⇒ LEN='$LEN' CS='$CS'"; exit 2; }
+else
+  for v in "$W1" "$W2" "$SEP"; do [ -n "$v" ] || { echo "参数解包错: MODE=$MODE ⇒ W1='$W1' W2='$W2' SEP='$SEP'"; exit 2; }; done
+fi
 [ "$MODE" = w3 ] && { [ -n "$W3f" ] || { echo "w3 缺第三个词表"; exit 2; }; }
 [ "$MODE" = w4 ] && { [ -n "$W4f" ] || { echo "w4 缺第四个词表"; exit 2; }; }
 # —— 埋点自检（每 job 一开跑就做一次）：21 MB 小靶表里埋了 alpha_beta_gamma / alpha_beta_gamma_delta，
 #    扫不到就说明参数、ABI 或指令集在 runner 上出问题，绝不许再往下跑（bug#200 就是"错得很安静"）
-ST=selftest/plant2.ht; SW=selftest/words.txt
+ST=selftest/plant2.ht; SW=selftest/words.txt; STE=selftest/plant_enum.ht
 case "$MODE" in
   w2) STA="w2 $ST $SW $SW _" ;;
   w4) STA="w4 $ST $SW $SW $SW $SW _" ;;
+  enum) [ -s "$STE" ] || { echo "★ 缺 $STE（enum 埋点表）"; exit 3; }; STA="enum $STE 0 1 3 cs26 16" ;;
   *)  STA="w3 $ST $SW $SW $SW _" ;;
 esac
 sout=$(./p68ci $STA 0 1 16 500 2>&1; echo "__rc=$?")   # GitHub 用 bash -e ⇒ 不能裸 `cmd; rc=$?`（否则一失败就先 abort，诊断全丢）
@@ -111,7 +123,8 @@ mkdir -p /tmp/parts
 mk(){ local f=$1 o=$2; if [ "$APART" = "1/1" ]; then cp "$f" "$o"; else
   local tot=$(wc -l < "$f"); local k=${APART%%/*}; local n=${APART##*/}; local per=$(( (tot+n-1)/n ))
   local a=$(( k*per+1 )); local b=$(( a+per-1 )); if [ $a -le $tot ]; then sed -n "${a},${b}p" "$f" > "$o"; else : > "$o"; fi; fi; }
-W1P=/tmp/parts/A_${J}.txt; mk "$W1" "$W1P"; W1="$W1P"; FAMT="${FAM}[${APART}]"
+if [ "$MODE" != enum ]; then W1P=/tmp/parts/A_${J}.txt; mk "$W1" "$W1P"; W1="$W1P"; fi
+FAMT="${FAM}[${APART}]"
 need=$(( NC * 20 * PER ))
 [ "$NSH" != "$need" ] && echo "警告 NSH=$NSH != NC*20*PER=$need ⇒ 分片集合要么不覆盖、要么大量重复（覆盖账会错）"
 : > out/cover_ci.tsv; : > out/hits_all.txt
@@ -122,6 +135,7 @@ for p in $(seq 0 $(( PER - 1 ))); do
     # bug#202：原来 else 分支把 w3 的第三个词表 $W3f 漏了 ⇒ w3 少一个参数 ⇒ 参数整体串位
     #   （和 bug#200 同一类，只是这次被 WW 护栏当场拦成 "0 把"，覆盖账没被骗）
     case "$MODE" in
+      enum) ./p68ci enum "$TABLE" $S $NSH $LEN $CS 16 "${APART:-1/1}" > out/run_${S}.log 2>&1 & ;;
       w4) ./p68ci w4 "$TABLE" "$W1" "$W2" "$W3f" "$W4f" "$SEP" $S $NSH 16 4000000 > out/run_${S}.log 2>&1 & ;;
       w3) ./p68ci w3 "$TABLE" "$W1" "$W2" "$W3f" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 & ;;
       *)  ./p68ci w2 "$TABLE" "$W1" "$W2" "$SEP" $S $NSH 16 2000000 > out/run_${S}.log 2>&1 & ;;
