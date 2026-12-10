@@ -74,7 +74,7 @@ case "$FAM" in
   ex_cs26_l7)    set -- enum 7 cs26 ;;
   ex_cs36_l7)    set -- enum 7 cs36 ;;
   ex_cs62_l6)    set -- enum 6 cs62 ;;
-  ex_cs95_l6)    set -- enum 6 cs95 
+  ex_cs95_l6)    set -- enum 6 cs95 ;;
   *) echo "未知家族: $FAM"; exit 2 ;;
 esac
 # bug#200：位置参数必须按 mode 各自解包，错一位就会把 shard/nsh/WW 串到别处
